@@ -18,6 +18,10 @@ jobs:
           - os: ubuntu-26.04-arm
             version: ubuntu-26.04
             aliases: '["debian-14"]'
+            # The static libcrypto.a needs these and zlib. The core build uses -lz,
+            # because libz.a is not PIC and the OpenSSL plugins are shared objects.
+            crypto_packages: libjitterentropy3-dev libzstd-dev
+            crypto_libs: /usr/lib/$(uname -m)-linux-gnu/libjitterentropy.a /usr/lib/$(uname -m)-linux-gnu/libzstd.a
           - os: ubuntu-24.04-arm
             version: ubuntu-24.04
             aliases: '["debian-13"]'
@@ -34,23 +38,24 @@ jobs:
           path: core
       - name: Install gettext (missing from GH Actions image)
         run: |
-          sudo apt install -y gettext
+          sudo apt install -y gettext ${{ matrix.crypto_packages }}
       - name: Build dovecot libraries
         working-directory: ${{ github.workspace }}/core
         run: |
           autoreconf -vif
-          env LIBPCRE_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a SSL_LIBS="/usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a" ZLIB_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libz.a ./configure --enable-experimental-mail-utf8 --enable-experimental-imap4rev2
+          env LIBPCRE_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a SSL_LIBS="/usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a ${{ matrix.crypto_libs }} ${{ matrix.crypto_libs && '-lz' }}" ZLIB_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libz.a ./configure --enable-experimental-mail-utf8 --enable-experimental-imap4rev2
           make -j8
       - name: Fix dynamic library dependencies
         working-directory: ${{ github.workspace }}/core
         run: |
           sed -i -e "s,dependency_libs=.*,dependency_libs=''," src/lib-compression/libcompression.la
+          sed -i -e "s,dependency_libs=.*,dependency_libs=''," src/lib-ssl-iostream/libssl_iostream_openssl.la
           sed -i -e "s,dependency_libs=.*,dependency_libs='-lm'," src/lib-dovecot/libdovecot.la
       - name: Build imaptest
         working-directory: ${{ github.workspace }}/imaptest
         run: |
           autoreconf -vif
-          env EXTRA_LIBS="/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a  /usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a /usr/lib/$(uname -m)-linux-gnu/libz.a" ./configure --with-dovecot=../core
+          env EXTRA_LIBS="/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a  /usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a ${{ matrix.crypto_libs }} /usr/lib/$(uname -m)-linux-gnu/libz.a" ./configure --with-dovecot=../core
           make -j8
       - name: Strip imaptest
         run: |
@@ -71,6 +76,10 @@ jobs:
           - os: ubuntu-26.04
             image: ubuntu-26.04
             aliases: '["debian-14"]'
+            # The static libcrypto.a needs these and zlib. The core build uses -lz,
+            # because libz.a is not PIC and the OpenSSL plugins are shared objects.
+            crypto_packages: libjitterentropy3-dev libzstd-dev
+            crypto_libs: /usr/lib/$(uname -m)-linux-gnu/libjitterentropy.a /usr/lib/$(uname -m)-linux-gnu/libzstd.a
           - os: ubuntu-24.04
             image: ubuntu-24.04
             aliases: '["debian-13"]'
@@ -90,29 +99,32 @@ jobs:
           path: core
       - name: Install gettext (missing from GH Actions image)
         run: |
-          sudo apt install -y gettext
+          sudo apt install -y gettext ${{ matrix.crypto_packages }}
       - name: Build dovecot libraries
         working-directory: ${{ github.workspace }}/core
         run: |
           autoreconf -vif
-          env LIBPCRE_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a SSL_LIBS="/usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a" ZLIB_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libz.a ./configure --enable-experimental-mail-utf8 --enable-experimental-imap4rev2
+          env LIBPCRE_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a SSL_LIBS="/usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a ${{ matrix.crypto_libs }} ${{ matrix.crypto_libs && '-lz' }}" ZLIB_LIBS_STATIC=/usr/lib/$(uname -m)-linux-gnu/libz.a ./configure --enable-experimental-mail-utf8 --enable-experimental-imap4rev2
           make -j8
       - name: Fix dynamic library dependencies
         working-directory: ${{ github.workspace }}/core
         run: |
           cp src/lib-compression/libcompression.la src/lib-compression/libcompression.la.bak
+          cp src/lib-ssl-iostream/libssl_iostream_openssl.la src/lib-ssl-iostream/libssl_iostream_openssl.la.bak
           sed -i -e "s,dependency_libs=.*,dependency_libs=''," src/lib-compression/libcompression.la
+          sed -i -e "s,dependency_libs=.*,dependency_libs=''," src/lib-ssl-iostream/libssl_iostream_openssl.la
           sed -i -e "s,dependency_libs=.*,dependency_libs='-lm'," src/lib-dovecot/libdovecot.la
       - name: Build imaptest
         working-directory: ${{ github.workspace }}/imaptest
         run: |
           autoreconf -vif
-          env EXTRA_LIBS="/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a  /usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a /usr/lib/$(uname -m)-linux-gnu/libz.a" ./configure --with-dovecot=../core
+          env EXTRA_LIBS="/usr/lib/$(uname -m)-linux-gnu/libpcre2-32.a  /usr/lib/$(uname -m)-linux-gnu/libssl.a /usr/lib/$(uname -m)-linux-gnu/libcrypto.a ${{ matrix.crypto_libs }} /usr/lib/$(uname -m)-linux-gnu/libz.a" ./configure --with-dovecot=../core
           make -j8
       - name: Setup dovecot for testing
         working-directory: ${{ github.workspace }}/core
         run: |
           mv src/lib-compression/libcompression.la.bak src/lib-compression/libcompression.la
+          mv src/lib-ssl-iostream/libssl_iostream_openssl.la.bak src/lib-ssl-iostream/libssl_iostream_openssl.la
           # Relink libdovecot against the system zlib and pcre2 instead of the static archives
           rm -f src/lib-dovecot/libdovecot.la
           make -j8 ZLIB_LIBS_STATIC= LIBPCRE_LIBS_STATIC=
