@@ -68,7 +68,7 @@ jobs:
     strategy:
       matrix:
         include:
-            - os: ubuntu-26.04
+          - os: ubuntu-26.04
             image: ubuntu-26.04
             aliases: '["debian-14"]'
           - os: ubuntu-24.04
